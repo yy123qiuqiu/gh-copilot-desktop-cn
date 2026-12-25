@@ -26,6 +26,7 @@ function parseArgs(argv) {
     else if (a === '--repo') out.repo = argv[++i];
     else if (a === '--dir') out.dir = path.resolve(argv[++i]);
     else if (a === '--create-repo') out.createRepo = true;
+    else if (a === '--skip-workflows') out.skipWorkflows = true;
     else if (a === '--private') out.private = true;
     else if (a === '--help') { console.log('node tools/push-via-api.mjs --token <PAT> [--owner] [--repo] [--dir] [--create-repo] [--private]'); process.exit(0); }
     else throw new Error('unknown argument: ' + a);
@@ -77,7 +78,7 @@ async function main() {
     try {
       await api('POST', '/user/repos', cfg.token, {
         name: cfg.repo, private: cfg.private, auto_init: false,
-        description: 'GitHub 桌面软件中文补丁：远程词典热更新，客户端升级不失效'
+        description: '桌面 GitHub Copilot 中文补丁：WebView2 扩展注入 + 远程词典热更新，客户端升级不失效'
       });
       console.log('已创建仓库 ' + cfg.owner + '/' + cfg.repo);
     } catch (e) {
@@ -106,8 +107,10 @@ async function main() {
     console.log('空仓库已初始化');
   }
 
-  const files = execFileSync('git', ['ls-files', '-z'], { cwd: cfg.dir, encoding: 'buffer' })
+  let files = execFileSync('git', ['ls-files', '-z'], { cwd: cfg.dir, encoding: 'buffer' })
     .toString('utf8').split('\0').filter(Boolean);
+  // 缺少 workflow scope 时，GitHub 会隐藏/拒绝 .github/workflows 下的文件，可选跳过
+  if (cfg.skipWorkflows) files = files.filter((f) => !f.startsWith('.github/workflows/'));
   if (!files.length) throw new Error('没有找到受 Git 管理的文件');
   console.log('待推送文件 ' + files.length + ' 个');
 
@@ -124,7 +127,29 @@ async function main() {
   }
   console.log('\nblob 上传完成');
 
-  const treeRes = await api('POST', base + '/git/trees', cfg.token, { tree });
+  let treeRes;
+  try {
+    treeRes = await api('POST', base + '/git/trees', cfg.token, { tree });
+  } catch (e) {
+    // 某些仓库状态下 Git Data API 不可用，改用 Contents API 逐文件写入（每个文件一个 commit）
+    console.log('Git Data API 不可用（' + e.message + '），改用 Contents API 逐文件推送');
+    for (const f of tree) {
+      const abs = path.join(cfg.dir, f.path.split('/').join(path.sep));
+      const body = {
+        message: 'feat: 同步 ' + f.path,
+        content: fs.readFileSync(abs).toString('base64'),
+        branch: 'main'
+      };
+      try {
+        const cur = await api('GET', base + '/contents/' + encodeURI(f.path), cfg.token);
+        if (cur.data && cur.data.sha) body.sha = cur.data.sha;
+      } catch (ignored) { /* 文件不存在，直接创建 */ }
+      await api('PUT', base + '/contents/' + encodeURI(f.path), cfg.token, body);
+      process.stdout.write('.');
+    }
+    console.log('\n完成（Contents API）：' + cfg.owner + '/' + cfg.repo + ' @ main, ' + tree.length + ' 个文件');
+    return;
+  }
   const parentSha = await (async () => {
     try {
       const r = await api('GET', base + '/git/ref/heads/main', cfg.token);
@@ -133,7 +158,7 @@ async function main() {
   })();
 
   const commitBody = {
-    message: parentSha ? 'chore: 同步本地中文补丁仓库' : 'feat: GitHub 桌面软件中文补丁（启动注入 + 远程词典热更新）',
+    message: parentSha ? 'chore: 同步本地中文补丁仓库' : 'feat: 桌面 GitHub Copilot 中文补丁（WebView2 扩展注入 + 远程词典热更新）',
     tree: treeRes.data.sha
   };
   if (parentSha) commitBody.parents = [parentSha];

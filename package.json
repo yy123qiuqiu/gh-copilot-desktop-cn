@@ -1,14 +1,26 @@
 {
   "name": "gh-copilot-desktop-cn",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "桌面 GitHub Copilot 中文补丁：WebView2 CDP 注入 + 远程词典热更新",
+  "description": "桌面 GitHub Copilot 中文补丁：WebView2 扩展注入 + 远程词典热更新，客户端升级不失效",
   "license": "MIT",
   "scripts": {
     "test": "node tools/check.mjs",
-    "check": "node tools/check.mjs"
+    "check": "node tools/check.mjs",
+    "build": "node tools/build-extension.mjs",
+    "dict": "node tools/update-dict.mjs --force"
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "keywords": [
+    "github-copilot",
+    "tauri",
+    "webview2",
+    "chinese",
+    "i18n",
+    "localization",
+    "extension",
+    "patch"
+  ]
 }

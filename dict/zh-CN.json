@@ -2,11 +2,10 @@
   "schema": 1,
   "locale": "zh-CN",
   "updatedAt": "2026-12-25",
-  "minPatchVersion": "0.1.0",
+  "minPatchVersion": "0.2.0",
   "maxTextLength": 120,
   "phraseMaxLength": 40,
   "translateAttributes": true,
-
   "static": {
     "New Chat": "新建对话",
     "New chat": "新建对话",
@@ -155,11 +154,55 @@
     "Yes": "是",
     "No": "否",
     "OK": "确定",
-    "just now": "刚刚"
+    "just now": "刚刚",
+    "Sidebar": "侧边栏",
+    "Quick links": "快捷链接",
+    "New": "新建",
+    "Pull requests": "拉取请求",
+    "Automations": "自动化",
+    "Customize": "自定义",
+    "More": "更多",
+    "Projects": "项目",
+    "No projects yet": "暂无项目",
+    "Greeting": "问候",
+    "Session": "会话",
+    "Library": "资料库",
+    "Browser": "浏览器",
+    "Side chat": "侧边对话",
+    "My work": "我的工作",
+    "Insights": "洞察",
+    "Canvas": "画布",
+    "Interactive": "交互模式",
+    "Standard": "标准",
+    "Mode:": "模式：",
+    "Model and reasoning:": "模型与推理：",
+    "Copilot Fusion · Standard": "Copilot Fusion · 标准",
+    "Resuming session": "正在恢复会话",
+    "Ask anything. Use / for commands or & for sessions…": "随便问。用 / 调命令、用 & 选择会话…",
+    "Ask anything. Use / for commands or @ for sessions.": "随便问。用 / 调命令、用 @ 选择会话。",
+    "Ask anything. Use / for commands or & for sessions...": "随便问。用 / 调命令、用 & 选择会话…",
+    "Report a bug or suggest a feature": "报告问题或提出建议",
+    "This will be posted as a public GitHub issue.": "这会作为公开的 GitHub 议题发布。",
+    "Share feedback": "分享反馈",
+    "Set up voice dictation": "设置语音输入",
+    "Open voice settings": "打开语音设置",
+    "A speech-to-text model is required to record. Download one from voice settings to get started.": "录音需要语音转文字模型，请到语音设置里下载后使用。",
+    "To pick up a draggable item, press the space bar.": "按空格键拾取可拖动项。",
+    "Session: Greeting": "会话：问候",
+    "You said": "你说",
+    "Copilot said": "Copilot 说",
+    "Choose a model": "选择模型",
+    "More options": "更多选项",
+    "No sessions yet": "暂无会话",
+    "New session": "新建会话",
+    "Search sessions": "搜索会话",
+    "Rename": "重命名",
+    "Delete session": "删除会话",
+    "Pin": "置顶",
+    "Unpin": "取消置顶",
+    "Archive": "归档"
   },
-
   "phrases": {},
-
   "attributes": {
     "placeholder": {
       "Ask anything": "随便问",
@@ -187,16 +230,52 @@
       "Close": "关闭"
     }
   },
-
   "regex": [
-    { "pattern": "^(\\d+) minutes? ago$", "replace": "$1 分钟前" },
-    { "pattern": "^(\\d+) hours? ago$", "replace": "$1 小时前" },
-    { "pattern": "^(\\d+) days? ago$", "replace": "$1 天前" },
-    { "pattern": "^(\\d+) weeks? ago$", "replace": "$1 周前" },
-    { "pattern": "^(\\d+) files? changed$", "replace": "$1 个文件已更改" },
-    { "pattern": "^Thinking for (\\d+)s$", "replace": "已思考 $1 秒" }
+    {
+      "pattern": "^(\\d+) minutes? ago$",
+      "replace": "$1 分钟前"
+    },
+    {
+      "pattern": "^(\\d+) hours? ago$",
+      "replace": "$1 小时前"
+    },
+    {
+      "pattern": "^(\\d+) days? ago$",
+      "replace": "$1 天前"
+    },
+    {
+      "pattern": "^(\\d+) weeks? ago$",
+      "replace": "$1 周前"
+    },
+    {
+      "pattern": "^(\\d+) files? changed$",
+      "replace": "$1 个文件已更改"
+    },
+    {
+      "pattern": "^Thinking for (\\d+)s$",
+      "replace": "已思考 $1 秒"
+    },
+    {
+      "pattern": "^(\\d+)h ago$",
+      "replace": "$1 小时前"
+    },
+    {
+      "pattern": "^(\\d+)m ago$",
+      "replace": "$1 分钟前"
+    },
+    {
+      "pattern": "^(\\d+)d ago$",
+      "replace": "$1 天前"
+    },
+    {
+      "pattern": "^(\\d+)w ago$",
+      "replace": "$1 周前"
+    },
+    {
+      "pattern": "^(\\d+)h ago · (.+)$",
+      "replace": "$1 小时前 · $2"
+    }
   ],
-
   "groups": [
     {
       "name": "Copilot 桌面版 1.8+",
@@ -209,7 +288,6 @@
       }
     }
   ],
-
   "excludeSelectors": [
     "[data-gh-cn-skip]",
     ".markdown-body",
@@ -220,6 +298,11 @@
     ".message-content",
     ".chat-message",
     ".copilot-response",
-    "[data-message-id]"
+    "[data-message-id]",
+    "[class*=\"group/message\"]",
+    ".prose",
+    "[class*=\"reasoning-activity\"]",
+    "[data-transcript]",
+    "kbd"
   ]
 }

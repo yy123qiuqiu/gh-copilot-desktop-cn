@@ -20,11 +20,12 @@ function ok(name, cond, detail) {
 }
 
 console.log('== 1. 文件与语法 ==');
-for (const f of ['src/injector.mjs', 'src/translator.js', 'dict/zh-CN.json',
+for (const f of ['src/translator.js', 'dict/zh-CN.json',
+  'tools/build-extension.mjs', 'tools/update-dict.mjs',
   'tools/install.ps1', 'tools/uninstall.ps1', 'README.md', 'LICENSE']) {
   ok('存在 ' + f, fs.existsSync(path.join(root, f)));
 }
-for (const f of ['src/injector.mjs', 'src/translator.js']) {
+for (const f of ['src/translator.js']) {
   try { execFileSync(process.execPath, ['--check', path.join(root, f)], { stdio: 'pipe' }); ok('语法 ' + f, true); }
   catch (e) { ok('语法 ' + f, false, String(e.stderr || e.message).slice(0, 250)); }
 }
@@ -139,40 +140,70 @@ observers[0].cb([{ type: 'childList', addedNodes: [added], target: body }]);
 ok('动态新增节点被翻译', added.childNodes[0].nodeValue === '智能体模式');
 ok('正则 3 hours ago -> 3 小时前', t.translateText('3 hours ago').value === '3 小时前');
 
-console.log('== 4. 注入器启动链路 ==');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ghcopilot-'));
-let bootOk = false, bootDetail = '';
+console.log('== 4. 扩展构建与内容脚本冒烟 ==');
+import vm from 'node:vm';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ghcopilot-ext-'));
+let content = '';
 try {
-  fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify({
-    enabled: true, debugPort: 65530, dictUrl: 'https://example.invalid/dict.json',
-    checkIntervalHours: 6, logLevel: 'info'
-  }));
-  fs.writeFileSync(path.join(tmp, 'dict-cache.json'), JSON.stringify(dict));
-  fs.writeFileSync(path.join(tmp, 'dict-meta.json'), JSON.stringify({ checkedAt: Date.now(), etag: '' }));
-  fs.writeFileSync(path.join(tmp, 'client-version.txt'), '1.8.0');
-  const probe = path.join(tmp, 'probe.mjs');
-  fs.writeFileSync(probe, `
-    import { spawn } from 'node:child_process';
-    const p = spawn(process.execPath, [${JSON.stringify(path.join(root, 'src', 'injector.mjs'))}], {
-      env: Object.assign({}, process.env, { GH_COPILOT_CN_DATA: ${JSON.stringify(tmp)} }),
-      stdio: ['ignore','pipe','pipe']
-    });
-    let out = '';
-    p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
-    setTimeout(() => { p.kill(); console.log(out); }, 3500);
-  `);
-  const out = execFileSync(process.execPath, [probe], { encoding: 'utf8', timeout: 15000 });
-  bootOk = out.includes('注入器启动') && out.includes('词典已加载');
-  bootDetail = out.trim().split('\n').slice(-3).join(' | ').slice(0, 220);
-} catch (e) { bootDetail = String(e.stderr || e.message).slice(0, 250); }
+  execFileSync(process.execPath, [path.join(root, 'tools', 'build-extension.mjs'),
+    '--out', path.join(tmp, 'ext'), '--dict', dictPath, '--version', '1.8.0'],
+    { encoding: 'utf8', timeout: 15000 });
+  const man = JSON.parse(fs.readFileSync(path.join(tmp, 'ext', 'manifest.json'), 'utf8'));
+  ok('manifest_version = 3', man.manifest_version === 3);
+  ok('matches 限定 tauri.localhost',
+    (man.content_scripts[0].matches || []).some((m) => m.indexOf('tauri.localhost') >= 0));
+  ok('run_at = document_start', man.content_scripts[0].run_at === 'document_start');
+  content = fs.readFileSync(path.join(tmp, 'ext', 'content.js'), 'utf8');
+  ok('内容脚本外层屏蔽 UMD 的 module', content.indexOf('var module;') >= 0 && content.indexOf('var module;') < 40);
+  ok('内容脚本内嵌词典', content.indexOf('"Pull requests"') > 0 && content.indexOf('"拉取请求"') > 0);
+} catch (e) { ok('扩展可构建', false, String(e.stderr || e.message).slice(0, 250)); }
+
+// 用第二套 DOM 跑真实 content.js，并故意给 vm 上下文一个 CommonJS module
+const h2 = new N(1), b2 = new N(1); h2.append(b2);
+const doc2 = {
+  documentElement: h2, body: b2, readyState: 'complete',
+  createTreeWalker(node) {
+    const list = [];
+    (function w(n) { if (n.nodeType === 3) list.push(n); else for (const c of n.childNodes) w(c); })(node);
+    let i = -1; return { nextNode() { i++; return i < list.length ? list[i] : null; } };
+  },
+  addEventListener() {}
+};
+b2.append(el('span', 'New'));
+b2.append(el('span', 'Pull requests'));
+b2.append(el('span', 'Automations'));
+const chat2 = el('div', 'hello', null, ['[class*="group/message"]']); b2.append(chat2);
+try {
+  const ctx = { document: doc2, window: win, module: { exports: {} }, console, setTimeout, clearTimeout };
+  vm.createContext(ctx);
+  vm.runInContext(content, ctx, { timeout: 5000 });
+  const texts = [];
+  (function collect(n) { if (n.nodeType === 3) texts.push(n.nodeValue); else for (const c of n.childNodes) collect(c); })(b2);
+  ok('UMD 被屏蔽，GhCnTranslator 挂到 globalThis', !!ctx.GhCnTranslator && !!ctx.__ghCn,
+    'module.exports=' + JSON.stringify(ctx.module.exports).slice(0, 80));
+  ok('内容脚本翻译 New -> 新建', texts.indexOf('新建') >= 0);
+  ok('内容脚本翻译 Pull requests -> 拉取请求', texts.indexOf('拉取请求') >= 0);
+  ok('内容脚本翻译 Automations -> 自动化', texts.indexOf('自动化') >= 0);
+  ok('聊天正文被排除，不翻译', chat2.childNodes[0].nodeValue === 'hello');
+} catch (e) { ok('内容脚本冒烟', false, e.message); }
 finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {} }
-ok('注入器可启动并加载词典', bootOk, bootDetail);
-const injectorSrc = fs.readFileSync(path.join(root, 'src', 'injector.mjs'), 'utf8');
-ok('使用 CDP addScriptToEvaluateOnNewDocument', injectorSrc.includes('Page.addScriptToEvaluateOnNewDocument'));
-ok('词典定时刷新', injectorSrc.includes('checkIntervalHours') && injectorSrc.includes('refresh'));
-ok('调试端口仅本机', injectorSrc.includes('127.0.0.1'));
+
+console.log('== 5. 安装与热更新链路 ==');
+for (const f of ['tools/build-extension.mjs', 'tools/update-dict.mjs']) {
+  try { execFileSync(process.execPath, ['--check', path.join(root, f)], { stdio: 'pipe' }); ok('语法 ' + f, true); }
+  catch (e) { ok('语法 ' + f, false, String(e.stderr || e.message).slice(0, 250)); }
+}
 const installSrc = fs.readFileSync(path.join(root, 'tools', 'install.ps1'), 'utf8');
-ok('安装器写入 WebView2 调试参数', installSrc.includes('WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'));
+ok('安装器设置用户级环境变量', installSrc.indexOf("SetEnvironmentVariable('WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'") > 0 && installSrc.indexOf("'User'") > 0);
+ok('两个扩展开关同时给', installSrc.indexOf('--load-extension') > 0 && installSrc.indexOf('--disable-extensions-except') > 0);
+ok('安装器不改桌面快捷方式', installSrc.indexOf('CreateShortcut') < 0);
+ok('安装器用内置词典离线生成扩展', installSrc.indexOf('build-extension.mjs') > 0);
+const updSrc = fs.readFileSync(path.join(root, 'tools', 'update-dict.mjs'), 'utf8');
+ok('词典多源回退', updSrc.indexOf('dictFallbackUrls') > 0 && updSrc.indexOf('CACHE') > 0);
+ok('检查间隔做 32 位定时器钳制', updSrc.indexOf('500') > 0);
+const unSrc = fs.readFileSync(path.join(root, 'tools', 'uninstall.ps1'), 'utf8');
+ok('卸载清理用户级环境变量', unSrc.indexOf("SetEnvironmentVariable('WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS', $null, 'User')") > 0);
+ok('旧 CDP 注入器已移除', !fs.existsSync(path.join(root, 'src', 'injector.mjs')));
 
 console.log('');
 if (failed) { console.log('自检失败 ' + failed + ' 项'); process.exit(1); }
