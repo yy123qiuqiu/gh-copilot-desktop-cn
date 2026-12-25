@@ -88,10 +88,20 @@ console.log('== 3. 翻译核心冒烟（模拟 DOM） ==');
 class N {
   constructor(t, v) {
     this.nodeType = t; this.nodeValue = t === 3 ? String(v) : null;
-    this.childNodes = []; this.parentElement = null; this.tagName = 'DIV';
+    this.childNodes = []; this.children = [];
+    this.parentElement = null; this.nextSibling = null; this.tagName = 'DIV';
     this.attrs = {}; this.selectors = []; this.isContentEditable = false;
   }
-  append(c) { c.parentElement = this; this.childNodes.push(c); return c; }
+  append(c) {
+    c.parentElement = this;
+    if (this.childNodes.length) this.childNodes[this.childNodes.length - 1].nextSibling = c;
+    c.nextSibling = null;
+    this.childNodes.push(c);
+    if (c.nodeType === 1) this.children.push(c);
+    return c;
+  }
+  appendChild(c) { return this.append(c); }
+  get firstChild() { return this.childNodes[0] || null; }
   getAttribute(n) { return Object.prototype.hasOwnProperty.call(this.attrs, n) ? this.attrs[n] : null; }
   setAttribute(n, v) { this.attrs[n] = v; }
   matches(s) { return this.selectors.includes(s); }
@@ -116,7 +126,9 @@ const doc = {
     (function w(n) { if (n.nodeType === 3) list.push(n); else for (const c of n.childNodes) w(c); })(node);
     let i = -1; return { nextNode() { i++; return i < list.length ? list[i] : null; } };
   },
-  addEventListener() {}
+  addEventListener() {},
+  getElementById() { return null; },
+  createElement(tag) { const e = new N(1); e.tagName = String(tag).toUpperCase(); return e; }
 };
 const observers = [];
 class MutationObserver { constructor(cb) { this.cb = cb; observers.push(this); } observe() {} disconnect() {} }
@@ -167,7 +179,9 @@ const doc2 = {
     (function w(n) { if (n.nodeType === 3) list.push(n); else for (const c of n.childNodes) w(c); })(node);
     let i = -1; return { nextNode() { i++; return i < list.length ? list[i] : null; } };
   },
-  addEventListener() {}
+  addEventListener() {},
+  getElementById() { return null; },
+  createElement(tag) { const e = new N(1); e.tagName = String(tag).toUpperCase(); return e; }
 };
 b2.append(el('span', 'New'));
 b2.append(el('span', 'Pull requests'));

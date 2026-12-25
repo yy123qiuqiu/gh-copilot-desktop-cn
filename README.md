@@ -82,7 +82,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\install.ps1
 
 ## 词典
 
-`dict/zh-CN.json` 是唯一需要持续维护的文件，格式与 `gh-desktop-cn/dict/schema.md` 相同。当前 194 条静态词条、11 条正则、1 个版本分组（`>=1.8`），词条来自实机读取的界面文本（`New`、`Pull requests`、`Automations`、`Customize`、`Projects`、`Sessions`、`Chats`、`Library`、`Terminal`、`Side chat` 等）。
+`dict/zh-CN.json` 是唯一需要持续维护的文件，格式与 `gh-desktop-cn/dict/schema.md` 相同。当前 2427 条静态词条、405 条正则规则、1 个版本分组（`>=1.8`），覆盖主页面、设置各标签页、自动化、自定义扩展、拉取请求等界面的按钮与说明文案；局部短语替换默认关闭，多节点拼接的界面文案由翻译器按整段合并翻译。
 
 默认从 `api.github.com` 的 contents 端点拉取（带 `Accept: application/vnd.github.raw`）。国内网络下 `github.com` 与 `raw.githubusercontent.com` 的 TLS 握手常被重置，API 域名稳定；主源失败时依次尝试 raw 与 jsDelivr，最后回退本地缓存或内置词典。
 
