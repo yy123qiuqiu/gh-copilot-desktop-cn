@@ -1,0 +1,14 @@
+{
+  "name": "gh-copilot-desktop-cn",
+  "version": "0.1.0",
+  "private": true,
+  "description": "桌面 GitHub Copilot 中文补丁：WebView2 CDP 注入 + 远程词典热更新",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tools/check.mjs",
+    "check": "node tools/check.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
